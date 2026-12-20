@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "$1" = start ] || exit 0
+modprobe snd-aloop pcm_substreams=1 2>/dev/null
+alsactl -f /etc/asound.state restore 0 2>/dev/null || alsactl -F -f /etc/asound.state restore 0

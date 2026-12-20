@@ -1,0 +1,15 @@
+.DS_Store
+agent/aurad
+image/rootfs.tar
+image/overlay/uImage
+image/overlay/*.dtb
+image/overlay/etc/asound.state
+image/overlay/lib/brcm/
+image/overlay/lib/modules/
+image/overlay/usr/bin/aurad
+image/overlay/usr/libexec/dropchroot
+install/aurad.json
+legacy/legacy-root.tar
+legacy/bindlocal/bindlocal.so
+*.pass
+stock-1301-rootfs/

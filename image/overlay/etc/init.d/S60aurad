@@ -1,0 +1,10 @@
+#!/bin/sh
+# The lamp / clock / touch / alarm / Home Assistant agent, restarted if it ever exits.
+CFG=/etc/aurad.json; [ -s /data/aurad.json ] && CFG=/data/aurad.json
+case "$1" in
+  start)
+    ( while :; do /usr/bin/aurad -config "$CFG" 2>&1 | logger -t aurad; sleep 2; done ) &
+    echo $! > /run/aurad-loop.pid;;
+  stop) kill "$(cat /run/aurad-loop.pid)" 2>/dev/null; killall aurad 2>/dev/null;;
+  restart) $0 stop; sleep 1; $0 start;;
+esac

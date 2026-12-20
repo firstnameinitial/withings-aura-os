@@ -1,0 +1,91 @@
+# Example Home Assistant automations for auraOS.
+# Adjust entity IDs and light filters to match your setup.
+
+- id: aura_top_hold_all_lights_off
+  alias: Aura - Top Hold Turns Off All Lights
+  description: Long hold on the top pad turns off all lights.
+  triggers:
+    - trigger: event.received
+      target:
+        entity_id: event.aura_touch
+      options:
+        event_type:
+          - top_long
+  actions:
+    - action: light.turn_off
+      target:
+        entity_id: all
+      data:
+        transition: 2
+  mode: single
+
+- id: aura_alarm_times_sync
+  alias: Aura - Alarm Times Sync
+  description: Two-way sync between input_datetime helpers and Aura alarm time text entities.
+  triggers:
+    - trigger: state
+      entity_id: input_datetime.aura_alarm_1_time
+      id: p1
+    - trigger: state
+      entity_id: input_datetime.aura_alarm_2_time
+      id: p2
+    - trigger: state
+      entity_id: text.aura_alarm_1_time
+      not_from: [unavailable, unknown]
+      not_to: [unavailable, unknown]
+      id: d1
+    - trigger: state
+      entity_id: text.aura_alarm_2_time
+      not_from: [unavailable, unknown]
+      not_to: [unavailable, unknown]
+      id: d2
+    - trigger: state
+      entity_id:
+        - text.aura_alarm_1_time
+        - text.aura_alarm_2_time
+      from: [unavailable, unknown]
+      not_to: [unavailable, unknown]
+      id: back
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: p1
+            - "{{ states('text.aura_alarm_1_time') | regex_match('^\\d\\d:\\d\\d$') and states('input_datetime.aura_alarm_1_time')[:5] != states('text.aura_alarm_1_time') }}"
+          sequence:
+            - action: text.set_value
+              target:
+                entity_id: text.aura_alarm_1_time
+              data:
+                value: "{{ states('input_datetime.aura_alarm_1_time')[:5] }}"
+        - conditions:
+            - condition: trigger
+              id: p2
+            - "{{ states('text.aura_alarm_2_time') | regex_match('^\\d\\d:\\d\\d$') and states('input_datetime.aura_alarm_2_time')[:5] != states('text.aura_alarm_2_time') }}"
+          sequence:
+            - action: text.set_value
+              target:
+                entity_id: text.aura_alarm_2_time
+              data:
+                value: "{{ states('input_datetime.aura_alarm_2_time')[:5] }}"
+        - conditions:
+            - condition: trigger
+              id: [d1, d2, back]
+          sequence:
+            - if:
+                - "{{ states('text.aura_alarm_1_time') | regex_match('^\\d\\d:\\d\\d$') and states('text.aura_alarm_1_time') != states('input_datetime.aura_alarm_1_time')[:5] }}"
+              then:
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id: input_datetime.aura_alarm_1_time
+                  data:
+                    time: "{{ states('text.aura_alarm_1_time') }}:00"
+            - if:
+                - "{{ states('text.aura_alarm_2_time') | regex_match('^\\d\\d:\\d\\d$') and states('text.aura_alarm_2_time') != states('input_datetime.aura_alarm_2_time')[:5] }}"
+              then:
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id: input_datetime.aura_alarm_2_time
+                  data:
+                    time: "{{ states('text.aura_alarm_2_time') }}:00"
+  mode: queued

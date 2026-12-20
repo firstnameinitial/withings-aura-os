@@ -1,0 +1,29 @@
+#!/bin/sh
+# AirPlay receiver (shairport-sync, classic AirPlay, FFmpeg ALAC decoder), run as the unprivileged user "airplay"
+# (group audio). Off if /data/airplay.off exists. Restarted if it exits.
+# Password: first line of /data/airplay.pass (not in the image); without that file there is no password.
+CONF=/run/shairport-sync.conf
+stop_sps() { killall shairport-sync 2>/dev/null; sleep 2; killall -9 shairport-sync 2>/dev/null; /usr/libexec/aura-airplay stop; }
+case "$1" in
+  start)
+    [ -e /data/airplay.off ] && exit 0
+    # Kernel 3.14 has a blocking /dev/random and this board has no hardware RNG: the pool sits below the wake-up
+    # threshold, so shairport-sync hung on every connection after the first. Serve urandom there instead (what
+    # kernels since 5.6 do anyway; S01seedrng seeds the pool at boot).
+    grep -q " /dev/random " /proc/mounts || mount --bind /dev/urandom /dev/random
+    umask 077
+    if [ -s /data/airplay.pass ]; then
+      P=$(head -n1 /data/airplay.pass | tr -d '"\\\r')
+      sed "s|^general = {|general = {\n\tpassword = \"$P\";|" /etc/shairport-sync.conf > $CONF
+    else
+      cp /etc/shairport-sync.conf $CONF
+    fi
+    chown root:airplay $CONF; chmod 640 $CONF
+    mkdir -p /run/airplay; chown airplay:airplay /run/airplay; chmod 755 /run/airplay   # play-hook flag lives here
+    # after any exit (crash included) clear the "playing" flag, so aurad does not keep thinking a stream plays
+    ( while :; do su -s /bin/sh airplay -c "exec /usr/bin/shairport-sync -c $CONF" 2>&1 | logger -t airplay
+      /usr/libexec/aura-airplay stop; sleep 3; done ) &
+    echo $! > /run/airplay-loop.pid;;
+  stop) kill "$(cat /run/airplay-loop.pid 2>/dev/null)" 2>/dev/null; stop_sps;;
+  restart) stop_sps;;  # the loop starts it again
+esac

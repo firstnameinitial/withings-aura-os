@@ -1,0 +1,21 @@
+#!/bin/sh
+# Bluetooth radio: attached at boot for the agent's passive LE scanner (Home Assistant Bluetooth proxy).
+# No pairing daemon runs unless /data/enable-bt-audio exists (then the Aura is also a Bluetooth speaker).
+# touch /data/disable-bluetooth to keep the radio off altogether.
+PATH=/sbin:/usr/sbin:/bin:/usr/bin
+gp() { [ -d /sys/class/gpio/gpio$1 ] || echo $1 > /sys/class/gpio/export; echo out > /sys/class/gpio/gpio$1/direction; echo $2 > /sys/class/gpio/gpio$1/value; }
+start() {
+  [ -e /data/disable-bluetooth ] && exit 0
+  gp 130 1; gp 144 0
+  gp 128 0; sleep 0.1; gp 128 1; sleep 0.1   # reset
+  gp 132 1; gp 136 1; sleep 1                # shutdown released, wake
+  hciattach -t 15 /dev/ttyAPP0 bcm43xx 1500000 flow nosleep >/dev/null 2>&1 || hciattach /dev/ttyAPP0 any 1500000 flow >/dev/null 2>&1
+  sleep 1; hciconfig hci0 up
+  hciconfig hci0 noscan 2>/dev/null   # not discoverable, not connectable
+  if [ -e /data/enable-bt-audio ]; then
+    /usr/libexec/bluetooth/bluetoothd &
+    sleep 3
+    [ -x /usr/bin/bluealsa ] && { bluealsa -p a2dp-sink & sleep 1; bluealsa-aplay 00:00:00:00:00:00 & }
+  fi
+}
+case "$1" in start) start;; stop) killall bluealsa-aplay bluealsa bluetoothd hciattach 2>/dev/null;; esac

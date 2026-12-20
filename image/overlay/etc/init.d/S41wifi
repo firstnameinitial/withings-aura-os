@@ -1,0 +1,26 @@
+#!/bin/sh
+# WiFi: Broadcom BCM4330 via brcmfmac + wpa_supplicant (same kernel driver as stock 1301).
+PATH=/sbin:/usr/sbin:/bin:/usr/bin
+gp() { [ -d /sys/class/gpio/gpio$1 ] || echo $1 > /sys/class/gpio/export; echo out > /sys/class/gpio/gpio$1/direction; echo $2 > /sys/class/gpio/gpio$1/value; }
+start() {
+  modprobe brcmfmac   # stock order: driver first, then power the radio so the SDIO card appears
+  gp 144 0   # PWR_RADIO_EN (active low)
+  gp 134 1   # WiFi enable
+  gp 130 1   # RADIO_EN
+  MAC=$(sed -n 's/.*mac_addr=\([0-9a-fA-F:]*\).*/\1/p' /proc/cmdline)
+  i=0; while [ $i -lt 20 ] && [ ! -d /sys/class/net/wlan0 ]; do sleep 1; i=$((i+1)); done
+  [ -n "$MAC" ] && ifconfig wlan0 hw ether "$MAC"
+  [ -s /data/wpa_supplicant.conf ] || { echo "no /data/wpa_supplicant.conf"; return 1; }
+  wpa_supplicant -B -t -f /run/wpa_supplicant.log -D nl80211 -i wlan0 -c /data/wpa_supplicant.conf -P /run/wpa_supplicant.pid
+  # Ask for the address we had last time, and do not release the lease at shutdown, so the address stays put.
+  REQ=""; [ -s /data/last-ip ] && REQ="-r $(cat /data/last-ip)"
+  udhcpc -i wlan0 -b $REQ -p /run/udhcpc.wlan0.pid -x hostname:"$(hostname)" -S
+  ( sleep 40; IP=$(ifconfig wlan0 | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p')
+    [ -n "$IP" ] && [ "$IP" != "$(cat /data/last-ip 2>/dev/null)" ] && echo "$IP" > /data/last-ip ) &
+  ifconfig lo 127.0.0.1 up
+}
+stop() {
+  [ -f /run/udhcpc.wlan0.pid ] && kill "$(cat /run/udhcpc.wlan0.pid)"
+  [ -f /run/wpa_supplicant.pid ] && kill "$(cat /run/wpa_supplicant.pid)"
+}
+case "$1" in start) start;; stop) stop;; restart) stop; sleep 1; start;; esac

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Trial guard. While /data/trial exists, the unit goes back to the previous firmware
+# unless somebody confirms over SSH (touch /tmp/keep) within the time limit.
+# Started first and on its own, so it still fires if a later boot step hangs.
+[ "$1" = start ] || exit 0
+(
+  # /data is mounted by S03; wait for it, but fall through on our own clock
+  i=0; while [ $i -lt 60 ] && ! grep -q " /data " /proc/mounts; do sleep 1; i=$((i+1)); done
+  if grep -q " /data " /proc/mounts && [ ! -e /data/trial ]; then exit 0; fi
+  LIMIT=$(cat /data/trial 2>/dev/null); case "$LIMIT" in ''|*[!0-9]*) LIMIT=600;; esac
+  sleep "$LIMIT"
+  [ -e /tmp/keep ] && exit 0
+  logger -t trial "not confirmed, switching back to previous firmware"
+  # A mounted volume cannot be renamed on this kernel. U-Boot does the swap itself at the next start
+  # when it finds a volume called next_firmware (its do_post_update step), so only the idle slot is renamed.
+  /usr/sbin/ubirename /dev/ubi0 rescue_firmware next_firmware || exit 1
+  sync
+  for r in 2 3 4 5; do /usr/sbin/i2cget -y -f 1 0x1c $r; done   # release the touch chip's interrupt line (see S03aura)
+  reboot -f
+) >/dev/null 2>&1 &

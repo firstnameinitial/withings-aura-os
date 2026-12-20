@@ -1,0 +1,6 @@
+#!/bin/sh
+# shairport-sync play hook (runs as user airplay): tells aurad (local debug API) that an AirPlay stream started or
+# ended, and leaves a flag in /run/airplay so that a restarted aurad still knows a stream is playing.
+if [ "$1" = start ]; then touch /run/airplay/active; else rm -f /run/airplay/active; fi
+wget -q -T 3 -O /dev/null "http://127.0.0.1:8099/cmd?topic=airplay/set&payload=$1" 2>/dev/null
+exit 0

@@ -1,0 +1,2 @@
+airplay -1 airplay -1 * - - audio AirPlay receiver (shairport-sync)
+withings 1100 withings 1100 * - - - Withings legacy daemons (chroot)

@@ -1,0 +1,5 @@
+#!/bin/sh
+case "$1" in
+  start) hwclock -s -u 2>/dev/null; ntpd -p 0.pool.ntp.org -p 1.pool.ntp.org;;
+  stop)  killall ntpd 2>/dev/null; hwclock -w -u 2>/dev/null;;
+esac

@@ -1,0 +1,12 @@
+# auraOS: BusyBox init
+::sysinit:/bin/mount -t proc proc /proc
+::sysinit:/bin/mount -t sysfs sysfs /sys
+::sysinit:/bin/mount -t devtmpfs devtmpfs /dev
+::sysinit:/bin/mkdir -p /dev/pts /dev/shm
+::sysinit:/bin/mount -a
+::sysinit:/bin/mkdir -p /run/lock/subsys
+::sysinit:/bin/hostname -F /etc/hostname
+::sysinit:/etc/init.d/rcS
+ttyAMA0::respawn:/sbin/getty -L ttyAMA0 115200 vt100
+::shutdown:/etc/init.d/rcK
+::shutdown:/bin/umount -a -r

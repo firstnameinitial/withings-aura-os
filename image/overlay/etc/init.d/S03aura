@@ -1,0 +1,39 @@
+#!/bin/sh
+# Early board setup: watchdog, storage, boot counter, kernel modules.
+PATH=/sbin:/usr/sbin:/bin:/usr/bin
+if [ "$1" = stop ]; then
+  # U-Boot enters its factory-flash path if the touch chip's interrupt line is low at start-up.
+  # Reading the chip's status registers releases the line, whatever state the driver is in.
+  for r in 2 3 4 5; do i2cget -y -f 1 0x1c $r >/dev/null 2>&1; done
+  sync; exit 0
+fi
+[ "$1" = start ] || exit 0
+
+# hardware watchdog (19 s timeout in the kernel driver)
+[ -c /dev/watchdog ] && watchdog -t 5 /dev/watchdog
+
+volnum() { # UBI volume name -> device number
+  for d in /sys/class/ubi/ubi0_*; do
+    [ "$(cat $d/name 2>/dev/null)" = "$1" ] && { echo "${d##*_}"; return 0; }
+  done; return 1
+}
+
+# U-Boot counts boots in a small UBI volume and factory-resets after 5 unless the
+# running system removes it on each good boot (stock behaviour, kept here).
+if N=$(volnum ubootenv); then ubirmvol /dev/ubi0 -n "$N"; fi
+
+mount -t ubifs ubi0:user_data /data || {
+  # same recovery as stock: wipe the small user volume and try again
+  N=$(volnum user_data) && ubiupdatevol /dev/ubi0_$N -t && mount -t ubifs ubi0:user_data /data
+}
+mount -t ubifs -o ro ubi0:media_data /media
+
+mkdir -p /data/auth/ssh /data/dropbear /data/bluetooth /run/etc
+chmod 700 /data/auth /data/auth/ssh
+# login database lives in RAM, seeded from /data so the root file system can stay read-only
+if [ -s /data/auth/shadow ]; then cp /data/auth/shadow /run/etc/shadow
+else echo 'root:*:19000:0:99999:7:::' > /run/etc/shadow; fi   # no password: key login only
+chmod 600 /run/etc/shadow
+mount --bind /run/etc/shadow /etc/shadow   # musl refuses a symlinked shadow file
+
+for m in wsd_slider bh1730 at30ts75a; do modprobe $m; done

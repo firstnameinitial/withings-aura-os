@@ -1,0 +1,12 @@
+{
+  "mqtt_addr": "192.0.2.10:1883",
+  "mqtt_user": "aura",
+  "mqtt_pass": "change-me-mqtt-password",
+  "mpd_addr": ":6600",
+  "mpd_pass": "change-me-mpd-password",
+  "ble_addr": ":6053",
+  "http_addr": "127.0.0.1:8099",
+  "tz": "UTC",
+  "state_file": "/data/aurad-state.json",
+  "sounds_dir": "/media/usr/share/sequences"
+}
