@@ -16,7 +16,7 @@ import (
 	_ "time/tzdata"
 )
 
-var version = "0.6.15"
+var version = "0.6.16"
 
 func logf(f string, a ...any) { log.Printf(f, a...) }
 
@@ -55,7 +55,7 @@ type Config struct {
 
 func defaultConfig() Config {
 	return Config{
-		Prefix: "aura", DeviceName: "Aura", DeviceID: "aura", TZ: "UTC",
+		Prefix: "aura", DeviceName: "Aura", DeviceID: "aura", TZ: "Europe/London",
 		RecoveryCmd: "ubirename /dev/ubi0 rescue_firmware next_firmware && sync && reboot",
 		StateFile:   "/data/aurad-state.json", SoundsDir: "/media/sounds",
 		Lamp: defaultLampConfig(), Touch: defaultTouchConfig(), Audio: defaultAudioConfig(),
@@ -367,7 +367,7 @@ func (a *App) command(sub string, payload string) {
 }
 
 // allowedSource: what MPD and play/set may play: an http(s) URL (HA media, TTS), a sound name, or a file under the
-// sounds folder. Other schemes and any other absolute path are refused.
+// sounds folder. Other schemes and any other absolute path are refused (audit 19 Dec: root mpg123 on any file/URL).
 func (a *App) allowedSource(s string) bool {
 	l := strings.ToLower(s)
 	switch {
@@ -527,7 +527,7 @@ func main() {
 		})
 		addr := cfg.HTTPAddr
 		if h, port, err := net.SplitHostPort(addr); err != nil || h != "127.0.0.1" && h != "localhost" && h != "::1" {
-			addr = "127.0.0.1:" + port // the debug API has no authentication: never on the network
+			addr = "127.0.0.1:" + port // the debug API has no authentication: never on the network (audit 19 Dec)
 			logf("http: %q is not loopback, using %s", cfg.HTTPAddr, addr)
 		}
 		go func() { logf("http: %v", http.ListenAndServe(addr, nil)) }()

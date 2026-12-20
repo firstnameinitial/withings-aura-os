@@ -1,12 +1,16 @@
 #!/bin/sh
 # WiFi: Broadcom BCM4330 via brcmfmac + wpa_supplicant (same kernel driver as stock 1301).
 PATH=/sbin:/usr/sbin:/bin:/usr/bin
-gp() { [ -d /sys/class/gpio/gpio$1 ] || echo $1 > /sys/class/gpio/export; echo out > /sys/class/gpio/gpio$1/direction; echo $2 > /sys/class/gpio/gpio$1/value; }
+gp() {
+  [ -d "/sys/class/gpio/gpio$1" ] || echo "$1" > /sys/class/gpio/export 2>/dev/null || true
+  if [ "$2" = "1" ]; then echo high > "/sys/class/gpio/gpio$1/direction"
+  else echo low > "/sys/class/gpio/gpio$1/direction"; fi
+}
 start() {
-  modprobe brcmfmac   # stock order: driver first, then power the radio so the SDIO card appears
   gp 144 0   # PWR_RADIO_EN (active low)
   gp 134 1   # WiFi enable
   gp 130 1   # RADIO_EN
+  modprobe brcmfmac
   MAC=$(sed -n 's/.*mac_addr=\([0-9a-fA-F:]*\).*/\1/p' /proc/cmdline)
   i=0; while [ $i -lt 20 ] && [ ! -d /sys/class/net/wlan0 ]; do sleep 1; i=$((i+1)); done
   [ -n "$MAC" ] && ifconfig wlan0 hw ether "$MAC"

@@ -36,4 +36,4 @@ else echo 'root:*:19000:0:99999:7:::' > /run/etc/shadow; fi   # no password: key
 chmod 600 /run/etc/shadow
 mount --bind /run/etc/shadow /etc/shadow   # musl refuses a symlinked shadow file
 
-for m in wsd_slider bh1730 at30ts75a; do modprobe $m; done
+for m in wsd_slider bh1730 lm75 at30ts75a; do modprobe $m 2>/dev/null; done

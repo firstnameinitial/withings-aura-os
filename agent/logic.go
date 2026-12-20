@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -260,7 +261,7 @@ func (a *App) handleGesture(g Gesture) {
 		}
 		if g.Zone == "top" {
 			if a.sel("top_tap_on") != "as it last was" {
-				a.doAction("default light") // one tap always gives the default light
+				a.doAction("default light") // JJ, 18 Dec: one tap always gives the default light
 				break
 			}
 			a.cancelNap()
@@ -333,6 +334,20 @@ func (a *App) soundLevel() (float64, bool) {
 	return 20 * math.Log10(rms/32768), true
 }
 
+func readTemp(s SensorConfig) (float64, float64, bool) {
+	if v, ok := readNum(s.TempPath); ok {
+		return v, s.TempDiv, true
+	}
+	if matches, err := filepath.Glob("/sys/bus/i2c/devices/0-004f/hwmon/hwmon*/temp1_input"); err == nil {
+		for _, p := range matches {
+			if v, ok := readNum(p); ok {
+				return v, 1000, true
+			}
+		}
+	}
+	return 0, 1, false
+}
+
 func (a *App) sensorLoop() {
 	s := a.cfg.Sensors
 	iv := 30 * time.Second
@@ -360,10 +375,10 @@ func (a *App) sensorLoop() {
 			if lastLux >= 0 {
 				a.pub("sensor/illuminance", fmt.Sprintf("%.1f", a.lux), true)
 			}
-			if v, ok := readNum(s.TempPath); ok {
+			if raw, div, ok := readTemp(s); ok {
 				// The sensor sits inside the warm housing: subtract the correction, and (as the stock firmware does)
 				// hold the last value while the lamp is bright and for 15 minutes after.
-				t := v/s.TempDiv + s.TempOffset + float64(a.opt("temp_correction"))/10
+				t := raw/div + s.TempOffset + float64(a.opt("temp_correction"))/10
 				if ls := a.lamp.State(); ls.On && ls.Bri > 0.15 {
 					a.lampHot = time.Now()
 				}

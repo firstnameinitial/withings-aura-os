@@ -17,7 +17,7 @@ mkdir -p /tmp/new; mount -t ubifs ubi0:rescue_firmware /tmp/new
 echo "unpacking"; tar xf - -C /tmp/new
 [ -e /tmp/new/dev/console ] || { mknod -m 600 /tmp/new/dev/console c 5 1; mknod -m 666 /tmp/new/dev/null c 1 3; mknod -m 666 /tmp/new/dev/zero c 1 5; }
 sync
-[ -s /tmp/new/uImage ] && [ -x /tmp/new/usr/bin/aurad ] && [ -x /tmp/new/sbin/init ] && [ -s /tmp/new/lib/modules/3.14.36/misc/brcmfmac.ko ] || { echo "image incomplete, NOT switching"; umount /tmp/new; exit 1; }
+[ -s /tmp/new/uImage ] && [ -s /tmp/new/withings-wsd01b.dtb ] && [ -x /tmp/new/usr/bin/aurad ] && [ -x /tmp/new/sbin/init ] && [ -n "$(find /tmp/new/lib/modules -name brcmfmac.ko 2>/dev/null)" ] || { echo "image incomplete, NOT switching"; umount /tmp/new; exit 1; }
 md5sum /tmp/new/uImage /tmp/new/usr/bin/aurad; df -h /tmp/new | tail -1
 umount /tmp/new
 if [ "$1" = "--switch" ]; then

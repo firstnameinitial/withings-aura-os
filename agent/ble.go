@@ -60,11 +60,11 @@ func (h *bleHub) scan(dev int, interval, window uint16) error {
 	if _, _, e := syscall.RawSyscall(syscall.SYS_BIND, uintptr(fd), uintptr(unsafe.Pointer(&sa[0])), 6); e != 0 {
 		return fmt.Errorf("bind hci%d: %v", dev, e)
 	}
-	// filter: HCI event packets, LE meta event (0x3E) only
-	var flt [14]byte
+	// filter: HCI event packets, LE meta event (0x3E) only (sizeof(struct hci_ufilter) == 16 with alignment padding)
+	var flt [16]byte
 	binary.LittleEndian.PutUint32(flt[0:], 1<<4)
 	binary.LittleEndian.PutUint32(flt[8:], 1<<(0x3E-32))
-	if _, _, e := syscall.RawSyscall6(syscall.SYS_SETSOCKOPT, uintptr(fd), 0 /*SOL_HCI*/, 2 /*HCI_FILTER*/, uintptr(unsafe.Pointer(&flt[0])), 14, 0); e != 0 {
+	if _, _, e := syscall.RawSyscall6(syscall.SYS_SETSOCKOPT, uintptr(fd), 0 /*SOL_HCI*/, 2 /*HCI_FILTER*/, uintptr(unsafe.Pointer(&flt[0])), 16, 0); e != 0 {
 		return fmt.Errorf("hci filter: %v", e)
 	}
 	hciCmd(fd, 0x08, 0x000C, []byte{0, 0}) // scan off (ignore result)

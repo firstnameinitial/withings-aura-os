@@ -4,9 +4,10 @@
 flashing; this can damage or brick your device. No warranty.**
 Independent project, not affiliated with or endorsed by Withings.
 
-Replacement Buildroot userland and Go daemon (`aurad`) for the end-of-support
-Withings Aura bedside lamp (i.MX28, ARM926EJ-S), reusing the stock 3.14.36 kernel
-and radio firmware extracted from your own device.
+Mainline **Linux 6.12 LTS** kernel, clean-room board drivers, Buildroot userland
+and Go daemon (`aurad`) for the end-of-support Withings Aura bedside lamp
+(WSD01B, i.MX28 ARM926EJ-S). Only the Broadcom BCM4330 Wi-Fi/Bluetooth radio
+firmware and ALSA mixer state are extracted from your own device.
 
 Provides local Home Assistant MQTT discovery (gamma-corrected 4-channel RGBW/CCT
 lamp, blue-free warm sunrise, alarms, sleep/nap programmes using the on-device
@@ -14,6 +15,17 @@ lamp, blue-free warm sunrise, alarms, sleep/nap programmes using the on-device
 level-only room sound activity), an MPD speaker, an AirPlay 1 receiver
 (`shairport-sync`), an ESPHome-compatible passive BLE proxy and an optional
 unprivileged chroot for Withings room-data upload and Health Mate app control.
+
+## Hardware support (Linux 6.12 LTS)
+
+- **Mainline drivers:** `gpmi-nand` (1.8 V Spansion S34MS02G1, legacy 8-bit BCH),
+  UBI/UBIFS, `brcmfmac` (BCM4330 SDIO Wi-Fi), `hci_uart` BCM (1.8 V AUART0
+  Bluetooth), `tlv320aic31xx` codec, `lm75` (`atmel,at30ts74` temperature),
+  `leds-pwm` (RGBW), `stmp3xxx-rtc` + hardware watchdog, `usb1` host.
+- **Clean-room board drivers (`kernel/drivers/`):**
+  - `wsd_slider.c` — AT42QT2120 top pad (`KEY_UP`) and side slider (`KEY_SPACE` + `ABS_Y`), GPIO 17 IRQ, clears IRQ on probe/remove/shutdown.
+  - `bh1730.c` — ROHM BH1730FVC ambient light sensor (`/sys/bus/i2c/devices/0-0029/lux`).
+  - `mxs-tlv320aic3100.c` — MXS SAIF0/SAIF1 machine driver (`MCLK = 64 * rate`) + external amp enable GPIO.
 
 ## Obtaining access
 
@@ -49,7 +61,7 @@ any UBI volume.
 
 No vendor binaries or firmware blobs are shipped in this repository. Dump your
 own stock 1301 rootfs first (substitute `ubi0:rescue_firmware` if 1301 sits in
-the inactive slot):
+the inactive slot) to extract the Broadcom radio firmware and ALSA mixer state:
 
 ```sh
 mkdir -p stock-1301-rootfs
@@ -68,17 +80,20 @@ docker run --rm -v "$PWD/agent:/src" -w /src golang:1.23 \
 install -m 755 agent/aurad image/overlay/usr/bin/aurad
 ```
 
-Build the Buildroot rootfs (`output/images/rootfs.tar`):
+Build the Buildroot toolchain/userland, compile Linux 6.12 LTS into the overlay,
+and pack `output/images/rootfs.tar`:
 
 ```sh
 docker build -t aura-build image/
 docker volume create aura-br
 docker run --rm -v aura-br:/work -v "$PWD/image:/cfg:ro" aura-build /cfg/brbuild.sh
+docker run --rm -v aura-br:/work -v "$PWD/kernel:/kernel:ro" -v "$PWD/image:/cfg" aura-build /kernel/build-kernel.sh
+docker run --rm -v aura-br:/work -v "$PWD/image:/cfg" aura-build sh -c 'cd /work/buildroot-2026.11 && make rootfs-tar && cp output/images/rootfs.tar /cfg/rootfs.tar'
 ```
 
 ## Install
 
-On a rooted Aura running stock firmware in `ubi0:firmware`:
+On a rooted Aura running stock firmware (or an earlier auraOS) in `ubi0:firmware`:
 
 1. Seed `/data` (Wi-Fi networks from stock config, SSH key, trial timer):
    ```sh
@@ -90,7 +105,7 @@ On a rooted Aura running stock firmware in `ubi0:firmware`:
 3. Write `rootfs.tar` to the inactive `rescue_firmware` slot and switch slots:
    ```sh
    scp install/write-slot.sh root@<aura-ip>:/tmp/
-   ssh root@<aura-ip> 'sh /tmp/write-slot.sh --switch' < rootfs.tar
+   ssh root@<aura-ip> 'sh /tmp/write-slot.sh --switch' < image/rootfs.tar
    ```
 4. Reboot. Confirm over SSH within the trial window (`touch /tmp/keep`, then
    `rm /data/trial`) or `S00trial` automatically reverts to the fallback slot.
@@ -128,9 +143,9 @@ arm-linux-gnueabi-gcc -shared -fPIC -nostdlib -marm -mfloat-abi=soft \
   `/data/airplay.pass` (first line) or disable AirPlay with `/data/airplay.off`.
 - `aurad` runs as root; MQTT, MPD and the ESPHome BLE proxy (adverts only) are
   plaintext on the LAN. Keep the device on a trusted network.
-- Kernel 3.14.36 and the Broadcom Wi-Fi/BT firmware are reused unchanged from
-  stock; Bluetooth pairing (`bluetoothd`) stays off unless `/data/enable-bt-audio`
-  exists.
+- Only the Broadcom Wi-Fi/BT firmware is reused from stock; Bluetooth pairing
+  (`bluetoothd`) stays off unless `/data/enable-bt-audio` exists.
 
-Source is licensed under GPL-3.0-only; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Source is licensed under GPL-3.0-only (kernel drivers GPL-2.0-only, DTS
+GPL-2.0-or-later); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 Run `tests/run.sh` for host checks.

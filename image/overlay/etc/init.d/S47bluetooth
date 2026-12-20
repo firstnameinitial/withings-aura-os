@@ -3,13 +3,20 @@
 # No pairing daemon runs unless /data/enable-bt-audio exists (then the Aura is also a Bluetooth speaker).
 # touch /data/disable-bluetooth to keep the radio off altogether.
 PATH=/sbin:/usr/sbin:/bin:/usr/bin
-gp() { [ -d /sys/class/gpio/gpio$1 ] || echo $1 > /sys/class/gpio/export; echo out > /sys/class/gpio/gpio$1/direction; echo $2 > /sys/class/gpio/gpio$1/value; }
+gp() {
+  [ -d "/sys/class/gpio/gpio$1" ] || echo "$1" > /sys/class/gpio/export 2>/dev/null || true
+  if [ "$2" = "1" ]; then echo high > "/sys/class/gpio/gpio$1/direction"
+  else echo low > "/sys/class/gpio/gpio$1/direction"; fi
+}
 start() {
   [ -e /data/disable-bluetooth ] && exit 0
+  MAC=$(sed -n 's/.*mac_addr=\([0-9a-fA-F:]*\).*/\1/p' /proc/cmdline)
+  modprobe bluetooth 2>/dev/null || true
+  modprobe hci_uart 2>/dev/null || true
   gp 130 1; gp 144 0
   gp 128 0; sleep 0.1; gp 128 1; sleep 0.1   # reset
   gp 132 1; gp 136 1; sleep 1                # shutdown released, wake
-  hciattach -t 15 /dev/ttyAPP0 bcm43xx 1500000 flow nosleep >/dev/null 2>&1 || hciattach /dev/ttyAPP0 any 1500000 flow >/dev/null 2>&1
+  hciattach -t 15 /dev/ttyAPP0 bcm43xx 1500000 flow nosleep $MAC >/dev/null 2>&1 || hciattach /dev/ttyAPP0 any 1500000 flow >/dev/null 2>&1
   sleep 1; hciconfig hci0 up
   hciconfig hci0 noscan 2>/dev/null   # not discoverable, not connectable
   if [ -e /data/enable-bt-audio ]; then

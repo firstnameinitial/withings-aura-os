@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Mainline Device Tree for Withings Aura (WSD01B, i.MX28) — Production Linux 6.12 LTS
+
+/dts-v1/;
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include "imx28.dtsi"
+
+/ {
+	model = "Withings Aura WSD01B";
+	compatible = "withings,wsd01", "fsl,imx28";
+
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0x40000000 0x08000000>;
+	};
+
+	reg_1p8v: regulator-1p8v {
+		compatible = "regulator-fixed";
+		regulator-name = "1P8V";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+
+	reg_3p3v: regulator-3p3v {
+		compatible = "regulator-fixed";
+		regulator-name = "3P3V";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-always-on;
+	};
+
+	reg_5v: regulator-5v {
+		compatible = "regulator-fixed";
+		regulator-name = "5V";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		regulator-always-on;
+	};
+
+	reg_usb1_vbus: regulator-usb1-vbus {
+		compatible = "regulator-fixed";
+		regulator-name = "usb1_vbus";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		gpio = <&gpio4 7 0>;
+		enable-active-high;
+	};
+
+	sound {
+		compatible = "fsl,mxs-audio-tlv320aic3100";
+		saif-controllers = <&saif0 &saif1>;
+		audio-codec = <&codec>;
+		amp-enable-gpios = <&gpio2 7 GPIO_ACTIVE_LOW>;
+		audio-routing =
+			"Headphone Jack", "HPL",
+			"Headphone Jack", "HPR",
+			"MIC1LP", "Mic Jack",
+			"MIC1RP", "Mic Jack",
+			"MIC1LM", "Mic Jack",
+			"Mic Jack", "MICBIAS";
+	};
+
+	pwm-leds {
+		compatible = "pwm-leds";
+
+		led-red {
+			label = "Red";
+			pwms = <&pwm 0 2500000 0>;
+			max-brightness = <65535>;
+		};
+
+		led-green {
+			label = "Green";
+			pwms = <&pwm 1 2500000 0>;
+			max-brightness = <65535>;
+		};
+
+		led-blue {
+			label = "Blue";
+			pwms = <&pwm 2 2500000 0>;
+			max-brightness = <65535>;
+		};
+
+		led-white {
+			label = "White";
+			pwms = <&pwm 4 2500000 0>;
+			max-brightness = <65535>;
+		};
+	};
+};
+
+&gpmi {
+	/* 1.8 V Spansion S34MS02G1 NAND; partitions supplied by U-Boot mtdparts, NO nand-on-flash-bbt */
+	pinctrl-names = "default";
+	pinctrl-0 = <&wsd01_gpmi_pins &gpmi_status_cfg>;
+	status = "okay";
+};
+
+&pinctrl {
+	pinctrl-names = "default";
+	pinctrl-0 = <&wsd01_hog_pins &wsd01_lcd_pins &wsd01_radio_pins>;
+
+	wsd01_gpmi_pins: wsd01-gpmi@0 {
+		reg = <0>;
+		fsl,pinmux-ids = <
+			MX28_PAD_GPMI_D00__GPMI_D0
+			MX28_PAD_GPMI_D01__GPMI_D1
+			MX28_PAD_GPMI_D02__GPMI_D2
+			MX28_PAD_GPMI_D03__GPMI_D3
+			MX28_PAD_GPMI_D04__GPMI_D4
+			MX28_PAD_GPMI_D05__GPMI_D5
+			MX28_PAD_GPMI_D06__GPMI_D6
+			MX28_PAD_GPMI_D07__GPMI_D7
+			MX28_PAD_GPMI_CE0N__GPMI_CE0N
+			MX28_PAD_GPMI_RDY0__GPMI_READY0
+			MX28_PAD_GPMI_RDN__GPMI_RDN
+			MX28_PAD_GPMI_WRN__GPMI_WRN
+			MX28_PAD_GPMI_ALE__GPMI_ALE
+			MX28_PAD_GPMI_CLE__GPMI_CLE
+			MX28_PAD_GPMI_RESETN__GPMI_RESETN
+		>;
+		fsl,drive-strength = <MXS_DRIVE_4mA>;
+		fsl,voltage = <MXS_VOLTAGE_LOW>; /* 1.8 V Spansion S34MS02G1 */
+		fsl,pull-up = <MXS_PULL_DISABLE>;
+	};
+
+	wsd01_wifi_sdio_pins: wsd01-wifi-sdio@0 {
+		reg = <0>;
+		fsl,pinmux-ids = <
+			0x2120 /* SSP2_CMD */
+			0x2141 /* SSP2_D2  */
+			0x2151 /* SSP2_D3  */
+			0x2130 /* SSP2_D0  */
+			0x2110 /* SSP2_D1  */
+			0x2100 /* SSP2_SCK */
+		>;
+		fsl,drive-strength = <MXS_DRIVE_8mA>;
+		fsl,voltage = <MXS_VOLTAGE_LOW>;
+		fsl,pull-up = <MXS_PULL_DISABLE>;
+	};
+
+	wsd01_bt_uart_pins: wsd01-bt-uart@0 {
+		reg = <0>;
+		fsl,pinmux-ids = <
+			0x3000 /* AUART0_RX  */
+			0x3010 /* AUART0_TX  */
+			0x3020 /* AUART0_CTS */
+			0x3030 /* AUART0_RTS */
+		>;
+		fsl,drive-strength = <MXS_DRIVE_4mA>;
+		fsl,voltage = <MXS_VOLTAGE_LOW>; /* 1.8 V BCM4330 UART I/O */
+		fsl,pull-up = <MXS_PULL_DISABLE>;
+	};
+
+	wsd01_pwm_pins: wsd01-pwm@0 {
+		reg = <0>;
+		fsl,pinmux-ids = <
+			0x3042 /* PWM0 */
+			0x3052 /* PWM1 */
+			0x3120 /* PWM2 */
+			0x31d0 /* PWM4 */
+		>;
+		fsl,drive-strength = <MXS_DRIVE_4mA>;
+		fsl,voltage = <MXS_VOLTAGE_HIGH>;
+		fsl,pull-up = <MXS_PULL_DISABLE>;
+	};
+
+	wsd01_hog_pins: wsd01-hog@0 {
+		reg = <0>;
+		fsl,pinmux-ids = <
+			0x0113 0x0153 0x1073 0x1183 0x11a3 0x1193 0x4073 0x31c3
+			0x2003 0x2013 0x2023 0x2033 0x2043 0x2053 0x2063 0x2073
+			0x2083 0x2093 0x20a3
+		>;
+		fsl,drive-strength = <MXS_DRIVE_4mA>;
+		fsl,voltage = <MXS_VOLTAGE_HIGH>;
+		fsl,pull-up = <MXS_PULL_DISABLE>;
+	};
+
+	wsd01_lcd_pins: wsd01-lcd@0 {
+		reg = <0>;
+		fsl,pinmux-ids = <
+			0x1003 0x1013 0x1023 0x1033 0x1043 0x1053 0x1063 0x11a3
+		>;
+		fsl,drive-strength = <MXS_DRIVE_4mA>;
+		fsl,voltage = <MXS_VOLTAGE_HIGH>;
+		fsl,pull-up = <MXS_PULL_DISABLE>;
+	};
+
+	wsd01_radio_pins: wsd01-radio@0 {
+		reg = <0>;
+		fsl,pinmux-ids = <
+			0x4003 0x4013 0x4023 0x4033 0x4043 0x4063 0x4083 0x4103
+		>;
+		fsl,drive-strength = <MXS_DRIVE_4mA>;
+		fsl,voltage = <MXS_VOLTAGE_LOW>;
+		fsl,pull-up = <MXS_PULL_DISABLE>;
+	};
+};
+
+&ssp2 {
+	compatible = "fsl,imx28-mmc";
+	pinctrl-names = "default";
+	pinctrl-0 = <&wsd01_wifi_sdio_pins>;
+	vmmc-supply = <&reg_3p3v>;
+	bus-width = <4>;
+	broken-cd;
+	status = "okay";
+};
+
+&saif0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&saif0_pins_a>;
+	status = "okay";
+};
+
+&saif1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&saif1_pins_a>;
+	fsl,saif-master = <&saif0>;
+	status = "okay";
+};
+
+&i2c0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0_pins_a>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	bh1730@29 {
+		compatible = "rohm,bh1730fvc";
+		reg = <0x29>;
+	};
+
+	at30ts75a@4f {
+		compatible = "atmel,at30ts74";
+		reg = <0x4f>;
+	};
+};
+
+&i2c1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c1_pins_b>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	codec: tlv320aic3100@18 {
+		compatible = "ti,tlv320aic3100";
+		reg = <0x18>;
+		#sound-dai-cells = <0>;
+		reset-gpios = <&gpio1 24 GPIO_ACTIVE_LOW>;
+		HPVDD-supply = <&reg_3p3v>;
+		SPRVDD-supply = <&reg_3p3v>;
+		SPLVDD-supply = <&reg_3p3v>;
+		AVDD-supply = <&reg_3p3v>;
+		IOVDD-supply = <&reg_3p3v>;
+		DVDD-supply = <&reg_1p8v>;
+	};
+
+	wsdslider@1c {
+		compatible = "withings,wsd01-slider";
+		reg = <0x1c>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <17 IRQ_TYPE_EDGE_FALLING>;
+	};
+};
+
+&pwm {
+	pinctrl-names = "default";
+	pinctrl-0 = <&wsd01_pwm_pins>;
+	status = "okay";
+};
+
+&auart0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&wsd01_bt_uart_pins>;
+	uart-has-rtscts;
+	status = "okay";
+};
+
+&duart {
+	pinctrl-names = "default";
+	pinctrl-0 = <&duart_pins_a>;
+	status = "okay";
+};
+
+&usbphy1 {
+	status = "okay";
+};
+
+&usb1 {
+	vbus-supply = <&reg_usb1_vbus>;
+	status = "okay";
+};

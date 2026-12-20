@@ -4,7 +4,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 echo "==> Shell syntax checks"
 for f in "$ROOT"/image/*.sh "$ROOT"/image/overlay/etc/init.d/* "$ROOT"/image/overlay/usr/libexec/aura-airplay \
-         "$ROOT"/install/*.sh "$ROOT"/legacy/*.sh "$ROOT"/tests/run.sh; do
+         "$ROOT"/kernel/*.sh "$ROOT"/install/*.sh "$ROOT"/legacy/*.sh "$ROOT"/tests/run.sh; do
   sh -n "$f"
 done
 
