@@ -7,8 +7,9 @@ the device tree (`kernel/imx28-withings-wsd01b.dts`) under GPL-2.0-or-later to
 match the upstream Linux kernel.
 
 Linux 6.12 LTS, Buildroot, BusyBox, Dropbear, wpa_supplicant, BlueZ, BlueALSA,
-ALSA, mpg123, Avahi, mbedTLS, shairport-sync and FFmpeg are fetched from
-upstream during the image build and retain their own licences.
+ALSA, mpg123, Avahi, OpenSSL, libsodium, libplist, libgcrypt, nqptp,
+shairport-sync and FFmpeg are fetched from upstream during the image build and
+retain their own licences.
 
 No vendor firmware, kernel binary, device tree, radio firmware blob, audio
 sequence or flash dump is distributed in this repository. Users extract the

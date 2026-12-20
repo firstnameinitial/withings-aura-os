@@ -8,8 +8,8 @@ sed -i 's|^root:[^:]*:|root:*:|' "$T/etc/shadow"
 rm -f "$T/etc/init.d/S40bluetoothd" "$T/etc/init.d/S40bluetooth"
 # wired-network script is not used (WiFi is brought up by S41wifi)
 rm -f "$T/etc/init.d/S40network"
-# AirPlay receiver is started by our own S62airplay (opt-out flag on /data)
-rm -f "$T/etc/init.d/S99shairport-sync"
+# AirPlay 2 receiver and nqptp are started by our own S62airplay (opt-out flag on /data)
+rm -f "$T/etc/init.d/S99shairport-sync" "$T/etc/init.d/S90nqptp"
 # Build static unprivileged chroot helper with Buildroot's musl cross-compiler
 mkdir -p "$T/usr/libexec"
 "${HOST_DIR}/bin/arm-buildroot-linux-musleabi-gcc" -Os -static /cfg/src/dropchroot.c -o "$T/usr/libexec/dropchroot"

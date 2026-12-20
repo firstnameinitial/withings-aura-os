@@ -12,8 +12,8 @@ firmware and ALSA mixer state are extracted from your own device.
 Provides local Home Assistant MQTT discovery (gamma-corrected 4-channel RGBW/CCT
 lamp, blue-free warm sunrise, alarms, sleep/nap programmes using the on-device
 `/media` sound library, touch gestures, light/temperature/sound sensors and
-level-only room sound activity), an MPD speaker, an AirPlay 1 receiver
-(`shairport-sync`), an ESPHome-compatible passive BLE proxy and an optional
+level-only room sound activity), an MPD speaker, an AirPlay 2 receiver
+(`shairport-sync` + `nqptp`), an ESPHome-compatible passive BLE proxy and an optional
 unprivileged chroot for Withings room-data upload and Health Mate app control.
 
 ## Hardware support (Linux 6.12 LTS)
