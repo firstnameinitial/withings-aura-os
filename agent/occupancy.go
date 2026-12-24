@@ -45,9 +45,14 @@ func init() {
 // itself is full-range. The activity detector listens only above the cut-off.
 type highPass struct {
 	hz                 int
-	b0, b1, b2, a1, a2 float64
-	x1, x2, y1, y2     float64
+	b0, b1, b2, a1, a2 int64 // Q20 fixed-point coefficients
+	x1, x2, y1, y2     int64 // Q10 fixed-point filter state
 }
+
+const (
+	hpCoeffShift = 20
+	hpStateShift = 10
+)
 
 func (h *highPass) set(hz int, fs float64) {
 	if hz == h.hz {
@@ -60,8 +65,12 @@ func (h *highPass) set(hz int, fs float64) {
 	w := 2 * math.Pi * float64(hz) / fs
 	c, al := math.Cos(w), math.Sin(w)/(2*0.7071) // Q = 1/sqrt(2)
 	a0 := 1 + al
-	h.b0, h.b1, h.b2 = (1+c)/2/a0, -(1+c)/a0, (1+c)/2/a0
-	h.a1, h.a2 = -2*c/a0, (1-al)/a0
+	scale := float64(int64(1) << hpCoeffShift)
+	h.b0 = int64(math.Round((1 + c) / 2 / a0 * scale))
+	h.b1 = int64(math.Round(-(1 + c) / a0 * scale))
+	h.b2 = int64(math.Round((1 + c) / 2 / a0 * scale))
+	h.a1 = int64(math.Round(-2 * c / a0 * scale))
+	h.a2 = int64(math.Round((1 - al) / a0 * scale))
 }
 
 // blockDBHP is blockDB after the high-pass; with the filter off it is blockDB.
@@ -73,14 +82,18 @@ func (h *highPass) blockDB(b []byte) float64 {
 	if n == 0 {
 		return -120
 	}
-	var sum float64
+	var sum int64
+	b0, b1, b2, a1, a2 := h.b0, h.b1, h.b2, h.a1, h.a2
+	x1, x2, y1, y2 := h.x1, h.x2, h.y1, h.y2
 	for i := 0; i < n; i++ {
-		x := float64(int16(binary.LittleEndian.Uint16(b[2*i:])))
-		y := h.b0*x + h.b1*h.x1 + h.b2*h.x2 - h.a1*h.y1 - h.a2*h.y2
-		h.x2, h.x1, h.y2, h.y1 = h.x1, x, h.y1, y
-		sum += y * y
+		x := int64(int16(binary.LittleEndian.Uint16(b[2*i:]))) << hpStateShift
+		y := (b0*x + b1*x1 + b2*x2 - a1*y1 - a2*y2) >> hpCoeffShift
+		x2, x1, y2, y1 = x1, x, y1, y
+		ys := y >> 6 // Q4: keeps 1/16 LSB precision without overflowing int64 sum of squares
+		sum += ys * ys
 	}
-	rms := math.Sqrt(sum / float64(n))
+	h.x1, h.x2, h.y1, h.y2 = x1, x2, y1, y2
+	rms := math.Sqrt(float64(sum)/float64(n)) / 16.0
 	if rms < 1 {
 		rms = 1
 	}
@@ -92,16 +105,16 @@ func blockDB(b []byte) float64 {
 	if n == 0 {
 		return -120
 	}
-	var mean, sum float64
+	var acc, sum int64
 	for i := 0; i < n; i++ {
-		mean += float64(int16(binary.LittleEndian.Uint16(b[2*i:])))
+		acc += int64(int16(binary.LittleEndian.Uint16(b[2*i:])))
 	}
-	mean /= float64(n)
+	mean := acc / int64(n)
 	for i := 0; i < n; i++ {
-		v := float64(int16(binary.LittleEndian.Uint16(b[2*i:]))) - mean
+		v := int64(int16(binary.LittleEndian.Uint16(b[2*i:]))) - mean
 		sum += v * v
 	}
-	rms := math.Sqrt(sum / float64(n))
+	rms := math.Sqrt(float64(sum) / float64(n))
 	if rms < 1 {
 		rms = 1
 	}

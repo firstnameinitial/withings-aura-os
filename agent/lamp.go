@@ -6,9 +6,9 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -96,9 +96,10 @@ type Lamp struct {
 	f   [4]*os.File
 	out [4]int // last counts written
 
-	cur, from, to Vec // linear light
-	fadeStart     time.Time
-	fadeDur       time.Duration
+	cur, from, to  Vec // linear light
+	fromP, toP     Vec // precomputed cube-root perceptual fade endpoints
+	fadeStart      time.Time
+	fadeDur        time.Duration
 	kick          chan struct{}
 	cancelFx      context.CancelFunc
 	held          bool // active wake effect started on an already-lit lamp
@@ -171,7 +172,7 @@ func (l *Lamp) target(s LampState) Vec {
 
 func clamp01(x float64) float64 { return math.Max(0, math.Min(1, x)) }
 
-func (l *Lamp) write(v Vec) {
+func (l *Lamp) write(v Vec, target Vec) {
 	if l.cfg.PowerCap > 0 {
 		sum := 0.0
 		for i := range v {
@@ -181,12 +182,13 @@ func (l *Lamp) write(v Vec) {
 			v = v.scale(l.cfg.PowerCap / sum)
 		}
 	}
+	var buf [16]byte
 	for i := range v {
 		n := int(math.Round(clamp01(v[i]) * l.cfg.MaxPWM[i]))
-		if v[i] > 0 && n < l.cfg.MinOn {
+		if v[i] > 0 && target[i] > 0 && n < l.cfg.MinOn {
 			n = l.cfg.MinOn
 		}
-		if v[i] <= 0 {
+		if v[i] <= 0 || n <= l.cfg.OffValue {
 			n = l.cfg.OffValue
 		}
 		if n == l.out[i] {
@@ -194,22 +196,30 @@ func (l *Lamp) write(v Vec) {
 		}
 		l.out[i] = n
 		if l.f[i] != nil {
-			l.f[i].WriteAt([]byte(fmt.Sprintf("%d\n", n)), 0)
+			b := append(strconv.AppendInt(buf[:0], int64(n), 10), '\n')
+			l.f[i].WriteAt(b, 0)
 		}
 	}
 }
 
 func (l *Lamp) run() {
-	t := time.NewTicker(20 * time.Millisecond)
+	t := time.NewTicker(10 * time.Millisecond)
+	t.Stop()
 	defer t.Stop()
 	active := true
+	first := true
 	for {
-		if !active {
+		if first {
+			first = false
+		} else if !active {
+			t.Stop()
 			<-l.kick
-		}
-		select {
-		case <-t.C:
-		case <-l.kick:
+			t.Reset(10 * time.Millisecond)
+		} else {
+			select {
+			case <-t.C:
+			case <-l.kick:
+			}
 		}
 		l.mu.Lock()
 		p := 1.0
@@ -217,19 +227,24 @@ func (l *Lamp) run() {
 			p = clamp01(float64(time.Since(l.fadeStart)) / float64(l.fadeDur))
 		}
 		for i := range l.cur {
-			// interpolate in the perceptual domain so fades look even
-			a, b := math.Pow(l.from[i], 1/gamma), math.Pow(l.to[i], 1/gamma)
-			l.cur[i] = math.Pow(a+(b-a)*p, gamma)
+			// Cubic perceptual interpolation (gamma = 3) with precomputed endpoints:
+			// smooth down to single PWM counts near zero and zero math.Pow calls per tick.
+			x := l.fromP[i] + (l.toP[i]-l.fromP[i])*p
+			l.cur[i] = x * x * x
 		}
-		v := l.cur
+		v, to := l.cur, l.to
 		active = p < 1
 		l.mu.Unlock()
-		l.write(v)
+		l.write(v, to)
 	}
 }
 
 func (l *Lamp) fadeTo(v Vec, d time.Duration) { // caller holds mu
 	l.from, l.to = l.cur, v
+	for i := range l.from {
+		l.fromP[i] = math.Cbrt(clamp01(l.from[i]))
+		l.toP[i] = math.Cbrt(clamp01(l.to[i]))
+	}
 	l.fadeStart, l.fadeDur = time.Now(), d
 	select {
 	case l.kick <- struct{}{}:
