@@ -16,7 +16,7 @@ import (
 	_ "time/tzdata"
 )
 
-var version = "0.6.19"
+var version = "0.6.20"
 
 func logf(f string, a ...any) { log.Printf(f, a...) }
 

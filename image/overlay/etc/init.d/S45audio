@@ -2,12 +2,22 @@
 [ "$1" = start ] || exit 0
 modprobe snd-aloop pcm_substreams=1 2>/dev/null
 alsactl -f /etc/asound.state restore 0 2>/dev/null || alsactl -F -f /etc/asound.state restore 0
-# The external mono speaker amp is wired differentially across HPL - HPR.
-# Invert Right DAC Biquad A (Page 8 Reg 0x42..0x43 = 0x8001, N0 = -1.0) while DAC is idle
-# so Mono on both DACs drives HPL = +M, HPR = -M (+43 dB vs in-phase cancellation).
+# 1) External mono speaker amp is wired differentially across HPL - HPR.
+#    Invert Right DAC Biquad A (Page 8 Reg 0x42..0x43 = 0x8001, N0 = -1.0) while DAC is idle
+#    so Mono on both DACs drives HPL = +M, HPR = -M (+43 dB vs in-phase cancellation).
+# 2) Enable the ADC PRB_R4 1st-order IIR DC-blocker (Page 4 Reg 0x08..0x0D, ~20 Hz HPF at
+#    44.1 kHz: N0=0x7FD1, N1=0x802F, D1=0x7FA3) while ADC is idle to remove mic DC offset
+#    before the +12 dB digital ADC gain stage.
 if command -v i2cset >/dev/null 2>&1; then
   i2cset -f -y 1 0x18 0 8 2>/dev/null && \
   i2cset -f -y 1 0x18 0x42 0x80 2>/dev/null && \
   i2cset -f -y 1 0x18 0x43 0x01 2>/dev/null
+  i2cset -f -y 1 0x18 0 4 2>/dev/null && \
+  i2cset -f -y 1 0x18 0x08 0x7f 2>/dev/null && \
+  i2cset -f -y 1 0x18 0x09 0xd1 2>/dev/null && \
+  i2cset -f -y 1 0x18 0x0a 0x80 2>/dev/null && \
+  i2cset -f -y 1 0x18 0x0b 0x2f 2>/dev/null && \
+  i2cset -f -y 1 0x18 0x0c 0x7f 2>/dev/null && \
+  i2cset -f -y 1 0x18 0x0d 0xa3 2>/dev/null
   i2cset -f -y 1 0x18 0 0 2>/dev/null || true
 fi

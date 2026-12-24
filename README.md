@@ -27,7 +27,7 @@ Health Mate app control.
 - **Clean-room board drivers (`kernel/drivers/`):**
   - `wsd_slider.c` — AT42QT2120 top pad (`KEY_UP`) and side slider (`KEY_SPACE` + `ABS_Y`), GPIO 17 IRQ, clears IRQ on probe/remove/shutdown.
   - `bh1730.c` — ROHM BH1730FVC ambient light sensor (`/sys/bus/i2c/devices/0-0029/lux`).
-  - `mxs-tlv320aic3100.c` — MXS SAIF0/SAIF1 machine driver (`MCLK = 64 * rate`) + active-high external amp enable GPIO (`gpio2_7`). Because the mono speaker amplifier is wired differentially across `HPL - HPR`, `S45audio` inverts the TLV320AIC3100 Right DAC in hardware (Page 8 Biquad A, `N0 = -1.0`) at boot.
+  - `mxs-tlv320aic3100.c` — MXS SAIF0/SAIF1 machine driver (`MCLK = 64 * rate`) + active-high external amp enable GPIO (`gpio2_7`). At boot `S45audio` inverts TLV320AIC3100 Right DAC Biquad A (Page 8, `N0 = -1.0`) for the differentially wired `HPL - HPR` mono speaker amp and enables the ADC `PRB_R4` 1st-order IIR DC-blocker (Page 4, ~20 Hz HPF).
 
 ## Obtaining access
 

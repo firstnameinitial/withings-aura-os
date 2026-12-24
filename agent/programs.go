@@ -34,7 +34,7 @@ var intDefs = []intDef{
 	{"sleep_brightness", "Sleep light start brightness", "%", 1, 100, 35, "mdi:brightness-4", 1},
 	{"touch_kelvin", "Default light colour", "K", 1000, 6500, 3750, "mdi:thermometer", 1},
 	{"touch_brightness", "Default light brightness", "%", 1, 100, 80, "mdi:brightness-6", 1},
-	{"mic_gain", "Microphone gain", "%", 0, 100, 60, "mdi:microphone", 1},
+	{"mic_gain", "Microphone gain", "%", 0, 100, 70, "mdi:microphone", 1},
 	{"sensor_interval", "Sensor interval", "s", 5, 600, 30, "mdi:timer-outline", 1},
 }
 
@@ -393,9 +393,15 @@ func (a *App) applyExt(key string) {
 		exec.Command("killall", "-q", "mpg123", "aplay").Run()
 	}
 	if key == "" || key == "mic_gain" {
-		g := strconv.Itoa(a.opt("mic_gain")) + "%"
+		pct := a.opt("mic_gain")
 		for _, c := range a.cfg.Sensors.MicControls {
-			if err := exec.Command("amixer", "-q", "-c", "0", "sset", c, g).Run(); err != nil {
+			// TLV320AIC3100 Mic PGA overloads its analog modulator above raw 60 (+30 dB) due to mic bias DC;
+			// map 0..100% onto the clean 0..60 range (default 70% = 42 = +21 dB, matching stock 40 / +20 dB).
+			val := strconv.Itoa(pct) + "%"
+			if c == "Mic PGA" {
+				val = strconv.Itoa(pct * 60 / 100)
+			}
+			if err := exec.Command("amixer", "-q", "-c", "0", "sset", c, val).Run(); err != nil {
 				logf("mic gain %s: %v", c, err)
 			}
 		}
