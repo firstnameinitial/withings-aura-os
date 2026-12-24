@@ -37,7 +37,8 @@ func (nullDisplay) Off()                         {}
 
 // segment masks: bit0=a bit1=f bit2=b bit3=g bit4=e bit5=c bit6=d
 var font = map[byte]byte{'0': 0x77, '1': 0x24, '2': 0x5D, '3': 0x6D, '4': 0x2E, '5': 0x6B, '6': 0x7B, '7': 0x25,
-	'8': 0x7F, '9': 0x6F, ' ': 0x00, 'O': 0x77, 'N': 0x37, 'F': 0x1B, '-': 0x08, 'd': 0x7C}
+	'8': 0x7F, '9': 0x6F, ' ': 0x00, 'O': 0x77, 'N': 0x37, 'F': 0x1B, '-': 0x08, 'd': 0x7C,
+	'A': 0x3F, 'I': 0x24, 'r': 0x18, 'P': 0x1F}
 
 type buDisplay struct {
 	cfg    DisplayConfig
@@ -178,7 +179,7 @@ func (d *buDisplay) Show(hour, min int, colon bool, level float64) {
 		g[0] = byte('0' + hour/10)
 	}
 	g[1], g[2], g[3] = byte('0'+hour%10), byte('0'+min/10), byte('0'+min%10)
-	d.render(g, true, am, pm, level)
+	d.render(g, colon, am, pm, level)
 }
 
 func (d *buDisplay) Text(g [4]byte, level float64) { d.render(g, false, false, false, level) }

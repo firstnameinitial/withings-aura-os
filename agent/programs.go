@@ -428,8 +428,12 @@ func (a *App) publishExt() {
 
 func (a *App) discoverExt(add func(key, platform string, m map[string]any), t func(string) string) {
 	for _, d := range intDefs {
+		step := 1.0 / float64(d.Div)
+		if d.Unit == "K" {
+			step = 50
+		}
 		add(d.Key, "number", map[string]any{"name": d.Name, "command_topic": t(d.Key + "/set"), "state_topic": t(d.Key + "/state"),
-			"min": float64(d.Min) / float64(d.Div), "max": float64(d.Max) / float64(d.Div), "step": 1 / float64(d.Div), "unit_of_measurement": d.Unit, "icon": d.Icon, "entity_category": "config"})
+			"min": float64(d.Min) / float64(d.Div), "max": float64(d.Max) / float64(d.Div), "step": step, "mode": "slider", "unit_of_measurement": d.Unit, "icon": d.Icon, "entity_category": "config"})
 	}
 	for _, d := range swDefs {
 		add(d.Key, "switch", map[string]any{"name": d.Name, "command_topic": t(d.Key + "/set"), "state_topic": t(d.Key + "/state"), "icon": d.Icon, "entity_category": "config"})
@@ -443,7 +447,7 @@ func (a *App) discoverExt(add func(key, platform string, m map[string]any), t fu
 	add("nap", "button", map[string]any{"name": "Nap now", "command_topic": t("nap/set"), "icon": "mdi:sleep"})
 	add("reboot", "button", map[string]any{"name": "Restart", "command_topic": t("reboot/set"), "device_class": "restart", "entity_category": "config"})
 	add("programme", "sensor", map[string]any{"name": "Programme", "state_topic": t("programme/state"), "icon": "mdi:playlist-play",
-		"device_class": "enum", "options": []string{"idle", "sleep", "nap", "sunrise", "alarm", "night light"}})
+		"device_class": "enum", "options": []string{"idle", "sleep", "nap", "sunrise", "alarm", "reading light"}})
 	add("wifi_signal", "sensor", map[string]any{"name": "WiFi signal", "state_topic": t("sensor/wifi_signal"), "device_class": "signal_strength",
 		"unit_of_measurement": "dBm", "state_class": "measurement", "entity_category": "diagnostic"})
 	add("sound_peak", "sensor", map[string]any{"name": "Sound peak", "state_topic": t("sensor/sound_peak"), "unit_of_measurement": "dBFS",
@@ -467,8 +471,8 @@ func (a *App) programme() string {
 		return "nap"
 	case fx == "sunset":
 		return "sleep"
-	case fx == "night":
-		return "night light"
+	case fx == "reading" || fx == "night":
+		return "reading light"
 	}
 	return "idle"
 }

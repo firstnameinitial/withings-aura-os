@@ -12,7 +12,7 @@ import (
 
 func modeOpts(*App) []string { return []string{"light and sound", "light only", "sound only"} }
 func actionOpts(*App) []string {
-	return []string{"nothing", "default light", "lamp off", "next light scene", "night light", "lamp on/off", "alarm 1 on/off", "sleep programme", "nap", "sleep sound on/off"}
+	return []string{"nothing", "default light", "reading light", "lamp off", "next light scene", "lamp on/off", "alarm 1 on/off", "sleep programme", "nap", "sleep sound on/off"}
 }
 
 func init() {
@@ -54,7 +54,7 @@ func (a *App) readingBri() float64 {
 
 func (a *App) doAction(name string) {
 	switch name {
-	case "default light", "reading light": // one tap always gives the default light (also undoes a slide)
+	case "default light": // one tap always gives the default light (also undoes a slide)
 		k, b := float64(a.opt("touch_kelvin")), a.readingBri()
 		a.cancelNap()
 		a.lamp.Apply(func(s *LampState) { s.On, s.Effect, s.Mode, s.Kelvin, s.Bri = true, "", "color_temp", k, b }, 250*time.Millisecond)
@@ -72,11 +72,11 @@ func (a *App) doAction(name string) {
 				s.Bri = 0.3
 			}
 		}, 500*time.Millisecond)
-	case "night light":
-		if a.lamp.State().Effect == "night" {
+	case "reading light", "night light":
+		if a.lamp.State().Effect == "reading" {
 			a.lamp.Apply(func(s *LampState) { s.On, s.Effect = false, "" }, 400*time.Millisecond)
 		} else {
-			a.lamp.Effect("night", 0)
+			a.lamp.Effect("reading", 0)
 		}
 	case "lamp on/off":
 		a.lamp.Toggle()
@@ -225,9 +225,9 @@ func (a *App) previewCommand(key, payload string) bool {
 		a.cancelNap()
 		a.windDown(d, a.soundOf("sleep_sound"), true, a.sel("sleep_mode"))
 		go lampOffAfter(tok, d+2*time.Second)
-	case "preview_night":
+	case "preview_reading", "preview_night":
 		a.previewToken(false)
-		a.lamp.Effect("night", 0)
+		a.lamp.Effect("reading", 0)
 	case "preview_touch":
 		a.previewToken(false)
 		k, b := float64(a.opt("touch_kelvin")), a.readingBri()
@@ -242,12 +242,13 @@ func (a *App) discoverPreview(add func(key, platform string, m map[string]any), 
 	add("preview_volume", "number", nil) // 0.5.0 only: previews now play at the volume they will really have
 	add("preview_sound", "select", map[string]any{"name": "Listen to sound", "command_topic": t("preview_sound/set"), "state_topic": t("preview_sound/state"),
 		"options": a.allSounds(), "icon": "mdi:ear-hearing"})
+	add("preview_night", "button", nil) // replaced by preview_reading in 0.6.17
 	for _, b := range [][3]string{
 		{"preview_wake", "Preview wake-up", "mdi:alarm-light"},
 		{"preview_sleep", "Preview sleep programme", "mdi:weather-sunset-down"},
 		{"preview_sunrise_warm", "Preview warm sunrise", "mdi:weather-sunset-up"},
 		{"preview_sunrise_oem", "Preview OEM blue sunrise", "mdi:weather-sunset-up"},
-		{"preview_night", "Show night light", "mdi:weather-night"},
+		{"preview_reading", "Show reading light", "mdi:book-open-variant"},
 		{"preview_touch", "Show default light", "mdi:gesture-swipe-vertical"},
 	} {
 		add(b[0], "button", map[string]any{"name": b[1], "command_topic": t(b[0] + "/set"), "icon": b[2]})

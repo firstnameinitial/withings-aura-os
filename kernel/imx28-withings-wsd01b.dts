@@ -52,7 +52,7 @@
 		compatible = "fsl,mxs-audio-tlv320aic3100";
 		saif-controllers = <&saif0 &saif1>;
 		audio-codec = <&codec>;
-		amp-enable-gpios = <&gpio2 7 GPIO_ACTIVE_LOW>;
+		amp-enable-gpios = <&gpio2 7 GPIO_ACTIVE_HIGH>;
 		audio-routing =
 			"Headphone Jack", "HPL",
 			"Headphone Jack", "HPR",

@@ -84,6 +84,9 @@ func (a *App) airplayCommand(sub, payload string) bool {
 		}
 	}
 	if on {
+		if a.disp != nil {
+			a.flash([4]byte{'A', 'I', 'r', 'P'}, 0.5)
+		}
 		a.pub("airplay/state", "ON", true)
 	} else {
 		a.pub("airplay/state", "OFF", true)

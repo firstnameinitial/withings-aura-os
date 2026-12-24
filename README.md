@@ -10,11 +10,13 @@ and Go daemon (`aurad`) for the end-of-support Withings Aura bedside lamp
 firmware and ALSA mixer state are extracted from your own device.
 
 Provides local Home Assistant MQTT discovery (gamma-corrected 4-channel RGBW/CCT
-lamp, blue-free warm sunrise, alarms, sleep/nap programmes using the on-device
-`/media` sound library, touch gestures, light/temperature/sound sensors and
-level-only room sound activity), an MPD speaker, an AirPlay 2 receiver
-(`shairport-sync` + `nqptp`), an ESPHome-compatible passive BLE proxy and an optional
-unprivileged chroot for Withings room-data upload and Health Mate app control.
+lamp, configurable reading light, blue-free warm sunrise, alarms, sleep/nap
+programmes using the on-device `/media` sound library, touch gestures,
+light/temperature/sound sensors and level-only room sound activity), an MPD
+speaker, a Classic AirPlay receiver (`shairport-sync`, with `AIrP` display flash
+and blinking clock colon while streaming), an ESPHome-compatible passive BLE
+proxy and an optional unprivileged chroot for Withings room-data upload and
+Health Mate app control.
 
 ## Hardware support (Linux 6.12 LTS)
 
@@ -25,7 +27,7 @@ unprivileged chroot for Withings room-data upload and Health Mate app control.
 - **Clean-room board drivers (`kernel/drivers/`):**
   - `wsd_slider.c` — AT42QT2120 top pad (`KEY_UP`) and side slider (`KEY_SPACE` + `ABS_Y`), GPIO 17 IRQ, clears IRQ on probe/remove/shutdown.
   - `bh1730.c` — ROHM BH1730FVC ambient light sensor (`/sys/bus/i2c/devices/0-0029/lux`).
-  - `mxs-tlv320aic3100.c` — MXS SAIF0/SAIF1 machine driver (`MCLK = 64 * rate`) + external amp enable GPIO.
+  - `mxs-tlv320aic3100.c` — MXS SAIF0/SAIF1 machine driver (`MCLK = 64 * rate`) + active-high external amp enable GPIO (`gpio2_7`). Because the mono speaker amplifier is wired differentially across `HPL - HPR`, `S45audio` inverts the TLV320AIC3100 Right DAC in hardware (Page 8 Biquad A, `N0 = -1.0`) at boot.
 
 ## Obtaining access
 
@@ -139,7 +141,9 @@ arm-linux-gnueabi-gcc -shared -fPIC -nostdlib -marm -mfloat-abi=soft \
 ## Notes
 
 - Root filesystem is mounted read-only; persistent state lives on `/data`.
-- SSH is key-only (`DROPBEAR_ARGS="-s"`). Set an AirPlay password in
+- SSH is key-only (`DROPBEAR_ARGS="-s"`). AirPlay runs in Classic mode (integer
+  44.1 kHz ALAC; AirPlay 2 buffered AAC requires soft-float decoding that
+  exceeds the FPU-less 454 MHz ARM926 CPU). Set an AirPlay password in
   `/data/airplay.pass` (first line) or disable AirPlay with `/data/airplay.off`.
 - `aurad` runs as root; MQTT, MPD and the ESPHome BLE proxy (adverts only) are
   plaintext on the LAN. Keep the device on a trusted network.

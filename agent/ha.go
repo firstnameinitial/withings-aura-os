@@ -22,11 +22,20 @@ func (a *App) publishDiscovery() {
 		"name": "Lamp", "schema": "json", "command_topic": t("lamp/set"), "state_topic": t("lamp/state"),
 		"brightness": true, "supported_color_modes": []string{"color_temp", "rgbw"},
 		"color_temp_kelvin": true, "min_kelvin": 1000, "max_kelvin": 6500,
-		"effect": true, "effect_list": []string{"none", "sunrise", "sunrise_oem", "sunset", "night"},
+		"effect": true, "effect_list": []string{"none", "sunrise", "sunrise_oem", "sunset", "reading"},
+	})
+	add("reading_light", "light", map[string]any{
+		"name": "Reading light", "schema": "json", "command_topic": t("reading_light/set"), "state_topic": t("reading_light/state"),
+		"brightness": true, "supported_color_modes": []string{"color_temp", "rgbw"},
+		"color_temp_kelvin": true, "min_kelvin": 1000, "max_kelvin": 6500, "icon": "mdi:book-open-variant",
 	})
 	num := func(key, name, unit string, min, max int, icon string) {
+		step := 1
+		if unit == "K" {
+			step = 50
+		}
 		add(key, "number", map[string]any{"name": name, "command_topic": t(key + "/set"), "state_topic": t(key + "/state"),
-			"min": min, "max": max, "step": 1, "unit_of_measurement": unit, "icon": icon, "entity_category": "config"})
+			"min": min, "max": max, "step": step, "mode": "slider", "unit_of_measurement": unit, "icon": icon, "entity_category": "config"})
 	}
 	add("volume", "number", map[string]any{"name": "Volume", "command_topic": t("volume/set"), "state_topic": t("volume/state"),
 		"min": 0, "max": 100, "step": 1, "icon": "mdi:volume-high"})
@@ -36,7 +45,9 @@ func (a *App) publishDiscovery() {
 	add("snooze_minutes", "number", nil) // removed in 0.6.15
 	num("sunrise_kelvin", "Sunrise end colour", "K", 1500, 6500, "mdi:thermometer")
 	num("sunrise_brightness", "Sunrise peak brightness", "%", 1, 100, "mdi:brightness-7")
-	num("night_level", "Night light level", "%", 1, 100, "mdi:weather-night")
+	add("night_level", "number", nil)        // replaced by reading_light in 0.6.18
+	add("reading_kelvin", "number", nil)     // replaced by reading_light in 0.6.18
+	add("reading_brightness", "number", nil) // replaced by reading_light in 0.6.18
 	num("clock_level", "Clock brightness (0 = auto)", "%", 0, 100, "mdi:brightness-6")
 	sw := func(key, name, icon string) {
 		add(key, "switch", map[string]any{"name": name, "command_topic": t(key + "/set"), "state_topic": t(key + "/state"), "icon": icon, "entity_category": "config"})

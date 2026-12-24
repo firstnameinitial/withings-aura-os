@@ -1,6 +1,6 @@
 #!/bin/sh
-# AirPlay 2 receiver (shairport-sync + nqptp, FFmpeg ALAC/AAC decoders).
-# nqptp runs as root (UDP 319/320 PTP clock); shairport-sync runs as unprivileged user "airplay" (group audio).
+# Classic AirPlay receiver (shairport-sync, FFmpeg integer ALAC decoder).
+# Runs as unprivileged user "airplay" (group audio). nqptp is only started if AirPlay 2 is enabled.
 # Off if /data/airplay.off exists. Password: first line of /data/airplay.pass (optional).
 CONF=/run/shairport-sync.conf
 stop_sps() {
@@ -22,10 +22,13 @@ case "$1" in
     fi
     chown root:airplay $CONF; chmod 640 $CONF
     mkdir -p /run/airplay; chown airplay:airplay /run/airplay; chmod 755 /run/airplay
-    # Start nqptp timing daemon (root, UDP 319/320) before shairport-sync
-    [ -x /usr/bin/nqptp ] && { killall nqptp 2>/dev/null || true; umask 022; /usr/bin/nqptp >/dev/null 2>&1 & sleep 1; }
-    ( while :; do su -s /bin/sh airplay -c "exec /usr/bin/shairport-sync -c $CONF" 2>&1 | logger -t airplay
-      /usr/libexec/aura-airplay stop; sleep 3; done ) &
+    if ! grep -q 'service_type = "classic"' "$CONF" && [ -x /usr/bin/nqptp ]; then
+      killall nqptp 2>/dev/null || true; umask 022; /usr/bin/nqptp >/dev/null 2>&1 </dev/null & sleep 1
+    fi
+    # Allow the unprivileged airplay user to elevate its audio threads to SCHED_FIFO (RLIMIT_RTPRIO is inherited across su).
+    ( ulimit -r 50 2>/dev/null || true
+      while :; do su -s /bin/sh airplay -c "exec /usr/bin/shairport-sync -c $CONF" </dev/null 2>&1 | logger -t airplay
+      /usr/libexec/aura-airplay stop; sleep 3; done ) >/dev/null 2>&1 </dev/null &
     echo $! > /run/airplay-loop.pid;;
   stop) kill "$(cat /run/airplay-loop.pid 2>/dev/null)" 2>/dev/null; stop_sps;;
   restart) stop_sps;;

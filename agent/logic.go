@@ -171,7 +171,7 @@ func (a *App) clockLoop() {
 				a.mu.Unlock()
 				lvl = clamp01(0.02 + math.Log10(1+lux)/3.2)
 			}
-			a.disp.Show(now.Hour(), now.Minute(), true, lvl)
+			a.disp.Show(now.Hour(), now.Minute(), !airplayActive() || now.Second()%2 == 0, lvl)
 		} else {
 			a.disp.Off()
 		}
@@ -261,7 +261,7 @@ func (a *App) handleGesture(g Gesture) {
 		}
 		if g.Zone == "top" {
 			if a.sel("top_tap_on") != "as it last was" {
-				a.doAction("default light") // JJ, 18 Dec: one tap always gives the default light
+				a.doAction("default light") // one tap always gives the default light
 				break
 			}
 			a.cancelNap()

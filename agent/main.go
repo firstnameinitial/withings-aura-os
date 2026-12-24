@@ -16,7 +16,7 @@ import (
 	_ "time/tzdata"
 )
 
-var version = "0.6.16"
+var version = "0.6.18"
 
 func logf(f string, a ...any) { log.Printf(f, a...) }
 
@@ -78,6 +78,7 @@ type Alarm struct {
 
 type State struct {
 	Lamp        LampState         `json:"lamp"`
+	Reading     LampState         `json:"reading"`
 	Volume      int               `json:"volume"`
 	Alarms      [2]Alarm          `json:"alarms"`
 	SunriseMin  int               `json:"sunrise_min"`
@@ -195,6 +196,20 @@ func (a *App) publishLamp(s LampState) {
 		m["effect"] = "none"
 	}
 	a.pub("lamp/state", m, true)
+	a.publishReading(s)
+}
+
+func (a *App) publishReading(lampState LampState) {
+	r := a.lamp.Reading()
+	m := map[string]any{"state": onoff(lampState.On && lampState.Effect == "reading"), "brightness": int(r.Bri*255 + 0.5)}
+	if r.Mode == "color_temp" {
+		m["color_mode"] = "color_temp"
+		m["color_temp"] = int(r.Kelvin)
+	} else {
+		m["color_mode"] = "rgbw"
+		m["color"] = map[string]int{"r": int(r.RGBW[0]*255 + .5), "g": int(r.RGBW[1]*255 + .5), "b": int(r.RGBW[2]*255 + .5), "w": int(r.RGBW[3]*255 + .5)}
+	}
+	a.pub("reading_light/state", m, true)
 }
 
 func (a *App) publishAll() {
@@ -247,6 +262,8 @@ func (a *App) command(sub string, payload string) {
 	switch sub {
 	case "lamp/set":
 		a.lampCommand(payload)
+	case "reading_light/set":
+		a.readingLightCommand(payload)
 	case "volume/set":
 		a.audio.SetVolume(num())
 		a.mu.Lock()
@@ -389,6 +406,55 @@ func (a *App) resolveSound(s string) string {
 	return a.cfg.SoundsDir + "/" + soundFolder(s, "")
 }
 
+func (a *App) readingLightCommand(payload string) {
+	var c struct {
+		State      string   `json:"state"`
+		Brightness *float64 `json:"brightness"`
+		ColorTemp  *float64 `json:"color_temp"`
+		Color      *struct {
+			R, G, B, W float64
+		} `json:"color"`
+		Transition *float64 `json:"transition"`
+	}
+	if err := json.Unmarshal([]byte(payload), &c); err != nil {
+		c.State = payload
+	}
+	fade := 300 * time.Millisecond
+	if c.Transition != nil {
+		fade = time.Duration(*c.Transition * float64(time.Second))
+	}
+	hasTune := c.Brightness != nil || c.ColorTemp != nil || c.Color != nil
+	if c.State == "OFF" && !hasTune {
+		if a.lamp.State().Effect == "reading" {
+			a.lamp.Apply(func(s *LampState) { s.On, s.Effect = false, "" }, fade)
+		} else {
+			a.publishReading(a.lamp.State())
+		}
+		return
+	}
+	r := a.lamp.SetReading(func(s *LampState) {
+		if c.Brightness != nil {
+			s.Bri = clamp01(*c.Brightness / 255)
+		}
+		if c.ColorTemp != nil {
+			s.Mode = "color_temp"
+			if *c.ColorTemp < 600 {
+				s.Kelvin = 1e6 / *c.ColorTemp
+			} else {
+				s.Kelvin = *c.ColorTemp
+			}
+		}
+		if c.Color != nil {
+			s.Mode = "rgbw"
+			s.RGBW = Vec{c.Color.R / 255, c.Color.G / 255, c.Color.B / 255, c.Color.W / 255}
+		}
+	}, true, fade)
+	a.mu.Lock()
+	a.st.Reading = r
+	a.save()
+	a.mu.Unlock()
+}
+
 func (a *App) lampCommand(payload string) {
 	var c struct {
 		State      string   `json:"state"`
@@ -473,6 +539,9 @@ func main() {
 	}
 	a.lamp = NewLamp(cfg.Lamp, a.st.Lamp, *dry)
 	a.lamp.Tune(float64(a.st.SunriseK), float64(a.st.SunriseBri)/100, float64(a.st.NightLevel))
+	if a.st.Reading.Bri > 0 {
+		a.lamp.SetReading(func(s *LampState) { *s = a.st.Reading }, false, 0)
+	}
 	a.lamp.OnChange = func(s LampState) {
 		a.publishLamp(s)
 		a.mu.Lock()

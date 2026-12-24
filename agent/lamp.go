@@ -45,7 +45,8 @@ type LampConfig struct {
 	MinOn      int           `json:"min_on"`    // lowest count that is visibly on
 	PowerCap   float64       `json:"power_cap"` // limit on the sum of all four counts (thermal headroom, from the stock table)
 	Kelvin     []KelvinPoint `json:"kelvin"`
-	NightRGBW  Vec           `json:"night_rgbw"` // linear light, absolute
+	NightRGBW  Vec           `json:"night_rgbw"` // legacy deep-red level
+	Reading    LampState     `json:"reading"`    // saved reading-light preset (color_temp or rgbw + bri)
 	SunriseEnd float64       `json:"sunrise_end_kelvin"`
 	SunriseMax float64       `json:"sunrise_max_brightness"` // 0..1 perceptual
 }
@@ -74,6 +75,7 @@ func defaultLampConfig() LampConfig {
 			{6500, Vec{0.27, 0.28, 0, 1}},
 		},
 		NightRGBW:  Vec{0.00015, 0, 0, 0},
+		Reading:    LampState{Mode: "color_temp", Kelvin: 2200, Bri: 0.25},
 		SunriseEnd: 3000, SunriseMax: 1,
 	}
 }
@@ -310,15 +312,16 @@ func (l *Lamp) sunriseAt(p float64) Vec {
 // level is the total drive of a colour, to compare how bright two lights are.
 func level(v Vec) float64 { return v[0] + v[1] + v[2] + v[3] }
 
-// Effect starts a named effect: "sunrise", "sunset" or "night".
+// Effect starts a named effect: "sunrise", "sunrise_oem", "sunset" or "reading".
 func (l *Lamp) Effect(name string, dur time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.stopFx()
 	switch name {
-	case "night":
-		l.st.On, l.st.Effect = true, "night"
-		l.fadeTo(l.cfg.NightRGBW, time.Second)
+	case "reading", "night":
+		r := l.readingLocked()
+		l.st.On, l.st.Effect, l.st.Mode, l.st.Kelvin, l.st.RGBW, l.st.Bri = true, "reading", r.Mode, r.Kelvin, r.RGBW, r.Bri
+		l.fadeTo(l.target(l.st), 400*time.Millisecond)
 		l.notify()
 		return
 	case "sunrise", "sunset", "sunrise_oem":
@@ -426,8 +429,51 @@ func (l *Lamp) Tune(endKelvin, maxBri, night float64) {
 	}
 	if night > 0 { // 1..100 -> roughly 1..4000 counts of deep red (0.6.1: was 400 max, invisible in a lit room)
 		l.cfg.NightRGBW = Vec{math.Pow(night/100, 2) * 4000 / l.cfg.MaxPWM[0], 0, 0, 0}
-		if l.st.Effect == "night" {
-			l.fadeTo(l.cfg.NightRGBW, 300*time.Millisecond)
-		}
 	}
+}
+
+func (l *Lamp) readingLocked() LampState {
+	r := l.cfg.Reading
+	if r.Mode != "rgbw" {
+		r.Mode = "color_temp"
+	}
+	if r.Kelvin < 1000 {
+		r.Kelvin = 2200
+	}
+	if r.Bri <= 0 {
+		r.Bri = 0.25
+	}
+	r.Bri = clamp01(r.Bri)
+	return r
+}
+
+func (l *Lamp) Reading() LampState {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.readingLocked()
+}
+
+// SetReading updates the saved reading-light preset; if show is true, also turns the lamp to it.
+func (l *Lamp) SetReading(fn func(*LampState), show bool, fade time.Duration) LampState {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	r := l.readingLocked()
+	if fn != nil {
+		fn(&r)
+	}
+	r.Bri = clamp01(r.Bri)
+	if r.Bri <= 0 {
+		r.Bri = 0.01
+	}
+	if r.Kelvin < 1000 {
+		r.Kelvin = 2200
+	}
+	l.cfg.Reading = r
+	if show {
+		l.stopFx()
+		l.st.On, l.st.Effect, l.st.Mode, l.st.Kelvin, l.st.RGBW, l.st.Bri = true, "reading", r.Mode, r.Kelvin, r.RGBW, r.Bri
+		l.fadeTo(l.target(l.st), fade)
+		l.notify()
+	}
+	return r
 }
